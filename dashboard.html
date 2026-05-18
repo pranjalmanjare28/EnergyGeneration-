@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h3 class="text-center mb-1">🚶 Footstep Power Generator</h3>
+<p class="text-center text-muted mb-4">Walk more ⚡ Generate power 🌱</p>
+
+<select id="deviceSelect" class="form-select mb-4"></select>
+
+<div class="row text-center">
+    <div class="col-md-3 col-6 mb-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6>👣 Steps</h6>
+                <h3 id="steps">0</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 col-6 mb-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6>⚡ Voltage (V)</h6>
+                <h3 id="voltage">0</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 col-6 mb-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6>🔌 Current (A)</h6>
+                <h3 id="current">0</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 col-6 mb-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h6>💡 Power (W)</h6>
+                <h3 id="power">0</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<p class="text-center text-muted">
+    Last Updated: <span id="time">---</span>
+</p>
+
+<div class="card shadow-sm p-3">
+    <canvas id="chart" height="120"></canvas>
+</div>
+
+<script>
+let chart;
+let currentDevice=null;
+
+function loadDevices(){
+    fetch("/devices-list")
+        .then(r=>r.json())
+        .then(devices=>{
+            let sel=document.getElementById("deviceSelect");
+            sel.innerHTML="";
+            devices.forEach(d=>{
+                let opt=document.createElement("option");
+                opt.value=d;
+                opt.text=d;
+                sel.appendChild(opt);
+            });
+            if(devices.length){
+                currentDevice=devices[0];
+                loadAll();
+            }
+        });
+}
+
+function loadLatest(){
+    if(!currentDevice) return;
+    fetch(`/latest?device_id=${currentDevice}`)
+        .then(r=>r.json())
+        .then(d=>{
+            document.getElementById("steps").innerText=d.steps||0;
+            document.getElementById("voltage").innerText=d.voltage||0;
+            document.getElementById("current").innerText=d.current||0;
+            document.getElementById("power").innerText=d.power||0;
+            document.getElementById("time").innerText=d.time||"---";
+        });
+}
+
+function loadGraph(){
+    if(!currentDevice) return;
+    fetch(`/graph-data?device_id=${currentDevice}`)
+        .then(r=>r.json())
+        .then(d=>{
+            if(chart) chart.destroy();
+            chart=new Chart(document.getElementById("chart"),{
+                type:"line",
+                data:{
+                    labels:d.time,
+                    datasets:[{
+                        label:"Steps",
+                        data:d.steps,
+                        borderWidth:2,
+                        tension:0.4
+                    }]
+                },
+                options:{
+                    responsive:true,
+                    animation:false
+                }
+            });
+        });
+}
+
+function loadAll(){
+    loadLatest();
+    loadGraph();
+}
+
+document.getElementById("deviceSelect").onchange=e=>{
+    currentDevice=e.target.value;
+    loadAll();
+};
+
+loadDevices();
+setInterval(loadLatest,3000);   // live data
+setInterval(loadGraph,10000);  // graph refresh
+</script>
+
+{% endblock %}
